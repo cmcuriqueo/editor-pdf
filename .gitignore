@@ -1,5 +1,6 @@
 .venv/
 node_modules/
+.angular/
 web/
 build/
 __pycache__/
@@ -7,6 +8,7 @@ __pycache__/
 tmp/
 *.spec
 *.log
+*.tgz
 dist/
 
 .env

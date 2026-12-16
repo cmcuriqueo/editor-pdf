@@ -20,6 +20,16 @@ npm.cmd run build
 
 Abre el [ejemplo Taller de arquitectura](http://127.0.0.1:5193/?ejemplo=estructura) en el navegador. Mantén PowerShell abierto mientras editas. Pulsa **Ctrl+C** en PowerShell para cerrar el servidor.
 
+## Integrar con Angular y un backend Java
+
+El componente standalone de [`integrations/angular`](integrations/angular/README.md) recibe el PDF generado por
+JasperReports como `Blob`, lo abre automáticamente y emite otro `Blob` al exportar. La aplicación Angular puede
+descargarlo o enviarlo al backend Java para guardarlo.
+
+La integración usa un `iframe` aislado y `postMessage` con validación estricta de ambos orígenes. El servicio Pliego
+debe autorizar explícitamente el origen de Angular mediante `PLIEGO_FRAME_ANCESTORS`; por defecto no permite ser
+embebido.
+
 ## Edita y guarda tu primer PDF
 
 1. Pulsa **Abrir PDF** o arrastra el archivo a la ventana.
