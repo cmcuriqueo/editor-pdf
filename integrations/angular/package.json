@@ -1,0 +1,31 @@
+{
+  "name": "@pliego/angular",
+  "version": "0.1.0",
+  "description": "Componente Angular para integrar el editor PDF Pliego",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "default": "./src/public-api.ts"
+    }
+  },
+  "scripts": {
+    "build": "ng build pliego-angular"
+  },
+  "peerDependencies": {
+    "@angular/common": ">=17 <23",
+    "@angular/core": ">=17 <23",
+    "@angular/platform-browser": ">=17 <23"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.1",
+    "@angular/cli": "^22.3.1",
+    "@angular/common": "22.3.3",
+    "@angular/compiler": "22.3.3",
+    "@angular/compiler-cli": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@angular/platform-browser": "22.3.3",
+    "tslib": "2.8.1",
+    "typescript": "6.0.3"
+  }
+}

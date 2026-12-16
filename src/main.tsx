@@ -55,6 +55,7 @@ import { readingOrder } from './structureModel'
 import { Structure } from './Structure'
 import './structure.css'
 import { responsePages, replacedText, type Target } from './assistantText'
+import { deliverFile, embed, isTrustedHostMessage, notifyHost } from './embed'
 import logo from './mark.svg'
 import { Canvas, Thumb } from './Canvas'
 import { Inspector } from './Inspector'
@@ -206,8 +207,10 @@ function App() {
     notice.current = window.setTimeout(() => setToast(''), 3400)
   }
   function fail(err: unknown) {
-    setError(message(err))
+    const detail = message(err)
+    setError(detail)
     setModal('error')
+    notifyHost({ type: 'pliego:error', message: detail })
   }
   function select(id?: string, edit = false) {
     group.current.name = ''
@@ -526,12 +529,15 @@ function App() {
       undo.current = []
       redo.current = []
       document.title = next.name + ' · Pliego'
+      notifyHost({ type: 'pliego:loaded', name: next.name })
       if (!mobile) setRight(true)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
+        const detail = password ? 'Contraseña incorrecta. ' + e.message : e.message
         setInput('')
         setModal('password')
-        setError(password ? 'Contraseña incorrecta. ' + e.message : e.message)
+        setError(detail)
+        notifyHost({ type: 'pliego:error', message: detail })
       } else fail(e)
     } finally {
       setBusy('')
@@ -591,11 +597,14 @@ function App() {
       const blob = await result.blob()
       const ext = blob.type.includes('zip') ? 'zip' : format
       const name = basename(doc.name) + '.' + ext
-      save(blob, name)
-      notify('Exportado · ' + name)
+      const delivered = await deliverFile(blob, name)
+      if (!delivered) save(blob, name)
+      notify((delivered ? 'Enviado · ' : 'Exportado · ') + name)
     } catch (err) {
-      setError(message(err))
+      const detail = message(err)
+      setError(detail)
       setModal('convert')
+      notifyHost({ type: 'pliego:error', message: detail })
     } finally {
       setBusy('')
     }
@@ -630,9 +639,10 @@ function App() {
             })
           ).blob()
       const name = basename(doc.name) + (asProject ? '.pliego' : ' - editado.pdf')
-      save(blob, name)
+      const delivered = await deliverFile(blob, name, asProject)
+      if (!delivered) save(blob, name)
       setDirty(false)
-      notify('Descarga preparada · ' + name)
+      notify((delivered ? 'Enviado · ' : 'Descarga preparada · ') + name)
     } catch (e) {
       fail(e)
     } finally {
@@ -841,7 +851,22 @@ function App() {
     setMenu('')
   }
   useEffect(() => {
-    load(new URLSearchParams(location.search).get('ejemplo') === 'estructura' ? 'structure' : 'demo')
+    if (!embed.enabled) {
+      load(new URLSearchParams(location.search).get('ejemplo') === 'estructura' ? 'structure' : 'demo')
+      return
+    }
+    const receive = (event: MessageEvent) => {
+      if (!isTrustedHostMessage(event)) return
+      const name = event.data.name.trim() || 'Documento.pdf'
+      if (event.data.data.byteLength > 180 * 1024 ** 2) {
+        notifyHost({ type: 'pliego:error', message: 'El archivo supera el límite de 180 MB.' })
+        return
+      }
+      requestOpen(new File([event.data.data], name, { type: 'application/pdf' }))
+    }
+    window.addEventListener('message', receive)
+    notifyHost({ type: 'pliego:ready' })
+    return () => window.removeEventListener('message', receive)
   }, [])
   useEffect(() => {
     const narrow = matchMedia('(max-width:860px)')

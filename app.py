@@ -31,7 +31,19 @@ import conversions
 
 ROOT = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder=None)
-app.config.update(MAX_CONTENT_LENGTH=180 * 1024**2, TRUSTED_HOSTS=["127.0.0.1", "localhost"])
+
+
+def _csv_env(name, default):
+    return [value.strip() for value in os.getenv(name, default).split(",") if value.strip()]
+
+
+TRUSTED_HOSTS = _csv_env("PLIEGO_TRUSTED_HOSTS", "127.0.0.1,localhost")
+FRAME_ANCESTORS = _csv_env("PLIEGO_FRAME_ANCESTORS", "'none'")
+if any(not re.fullmatch(r"'(?:none|self)'|https?://[A-Za-z0-9._-]+(?::\d{1,5})?", value)
+       for value in FRAME_ANCESTORS):
+    raise RuntimeError("PLIEGO_FRAME_ANCESTORS contiene un origen no válido.")
+
+app.config.update(MAX_CONTENT_LENGTH=180 * 1024**2, TRUSTED_HOSTS=TRUSTED_HOSTS)
 LOCK = threading.RLock()
 last_seen = time.monotonic()
 
@@ -81,7 +93,8 @@ def secure(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob:; "
                                                   "style-src 'self' 'unsafe-inline'; object-src 'none'; "
-                                                  "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+                                                  f"frame-ancestors {' '.join(FRAME_ANCESTORS)}; "
+                                                  "base-uri 'none'; form-action 'none'")
     return response
 
 
@@ -508,15 +521,17 @@ def main():
     from waitress import create_server
     parser = argparse.ArgumentParser(description="Pliego · Editor de PDF local")
     parser.add_argument("--port", type=int, default=5193 if getattr(sys, "frozen", False) else 5186)
+    parser.add_argument("--host", default=os.getenv("PLIEGO_HOST", "127.0.0.1"))
     parser.add_argument("--server", action="store_true", help="Solo servidor para desarrollo")
     args = parser.parse_args()
     try:
-        server = create_server(app, host="127.0.0.1", port=args.port, threads=4)
+        server = create_server(app, host=args.host, port=args.port, threads=4)
     except OSError:
         if args.server:
             raise
-        server = create_server(app, host="127.0.0.1", port=0, threads=4)
-    url = f"http://127.0.0.1:{server.effective_port}/"
+        server = create_server(app, host=args.host, port=0, threads=4)
+    browser_host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+    url = f"http://{browser_host}:{server.effective_port}/"
     if not args.server:
         def monitor():
             while True:
